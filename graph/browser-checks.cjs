@@ -11,6 +11,15 @@ module.exports=async({send,evaluate,click,change,shot,state,assert,sleep,out,err
  assert(await evaluate(`document.querySelectorAll('.node.complete,.edge.complete').length===0`),'Every initial node and edge is gray');
  assert(requests.every(u=>!/^https?:/.test(u)),'No remote requests on load');
  await shot('01-clean-default');
+ assert(await evaluate(`['mobileMenu','crumbs'].every(id=>!document.getElementById(id).getClientRects().length)`),'Desktop overview hides the mobile menu and empty breadcrumb');
+ await click('#themeToggle');await click('#themeToggle');
+ await send('Page.reload');await waitFor(`document.body?.dataset.ready==='true'`);
+ assert(await evaluate(`document.documentElement.dataset.theme==='dark'&&getComputedStyle(document.documentElement).colorScheme==='dark'`),'Manual dark theme survives reload');
+ await click('#themeToggle');
+ assert(await evaluate(`!document.documentElement.hasAttribute('data-theme')&&!localStorage.getItem('ai-learning-theme')`),'Returning to system theme clears the manual preference');
+ await click('[data-layout="tree"]');
+ assert((await state()).layout==='tree'&&await evaluate(`document.querySelector('[data-layout="tree"]').getAttribute('aria-pressed')==='true'`),'Layout shortcut switches the view and announces its state');
+ await click('[data-layout="network"]');
  await change('depth','1');
  assert(!(await state()).edges.some(e=>e.type==='pre'),'Domain overview does not invent whole-domain prerequisites');
  await click('#related');assert((await state()).edges.some(e=>e.type==='related'),'Domain knowledge associations remain available');
@@ -18,9 +27,12 @@ module.exports=async({send,evaluate,click,change,shot,state,assert,sleep,out,err
  assert((await state()).edges.some(e=>e.type==='pre'&&e.source==='python'&&e.target==='abstraction'),'Course prerequisites remain available');
  await click('#outline [data-node="la"]');await click('[data-expand="la"]');
  assert((await state()).visible.includes('la.space'),'Course expands to chapters');
+ assert(await evaluate(`document.querySelector('#crumbs [data-node="la"]')&&document.getElementById('crumbs').getClientRects().length>0`),'Selected course has a visible navigation path');
+ assert(await evaluate(`[...document.querySelectorAll('.edge.active')].length>0&&[...document.querySelectorAll('.edge.active')].every(edge=>edge.style.stroke==='var(--edge)')`),'Selecting unfinished chapters preserves gray edges');
  await mark('la.space');assert(!(await progress())['la.space'].complete,'Completion requires a score');
  await score('la.space',0);assert(!(await progress())['la.space'].complete,'Entering score alone does not mark completed');await mark('la.space');
  assert((await progress())['la.space'].complete&&(await progress())['la.space'].score===0,'Zero is a valid completed score');
+ assert(await evaluate(`(()=>{const p=learningGraph.getProgress(),domains=learningGraph.data.nodes.filter(n=>n.type==='domain');const total=domains.reduce((sum,n)=>sum+p[n.id].hours,0);return document.getElementById('overallChapters').textContent==='1 / 147 章已完成'&&Math.abs(parseFloat(document.getElementById('overallBar').style.width)-100*p['la.space'].hours/total)<0.0001;})()`),'Overall bar weights the completed chapter by hours even at zero score');
  assert(await evaluate(`document.querySelector('[data-row="la.space"]').classList.contains('complete')&&document.querySelector('[data-row="la.space"] .completion').checked`),'Left outline has completion check and score');
  assert(await evaluate(`document.querySelector('#nodes [data-id="la.space"]').style.getPropertyValue('--node-color')==='hsl(0 65% 58%)'`),'Completed zero is red');
  assert(await evaluate(`document.querySelector('.edge.parent[data-source="la.space"][data-target="la"]').dataset.completed==='true'`),'Child-to-parent edge uses completed child color');
